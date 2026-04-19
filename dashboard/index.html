@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FootPrint AI — Location Intelligence Dashboard</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    /* ── Reset & base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --accent:    #4F6CF7;
+      --accent-lt: #EEF1FE;
+      --accent-dk: #3451d1;
+      --bg:        #F5F6FA;
+      --surface:   #FFFFFF;
+      --border:    #E2E6F0;
+      --text:      #1A1D2E;
+      --muted:     #6B7280;
+      --success:   #22C55E;
+      --warn:      #F59E0B;
+      --radius:    12px;
+      --shadow:    0 1px 4px rgba(0,0,0,.07), 0 4px 16px rgba(0,0,0,.05);
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      font-size: 14px;
+    }
+
+    /* ── Header ── */
+    .site-header {
+      background: linear-gradient(135deg, #1e2a6e 0%, #2e42a8 60%, #4F6CF7 100%);
+      color: #fff;
+      padding: 28px 40px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header-brand { display: flex; align-items: center; gap: 14px; }
+    .header-logo {
+      width: 44px; height: 44px;
+      background: rgba(255,255,255,.15);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      backdrop-filter: blur(4px);
+    }
+    .header-title h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.3px; }
+    .header-title p  { font-size: .82rem; opacity: .75; margin-top: 2px; }
+    .header-meta {
+      text-align: right;
+      font-size: .78rem;
+      opacity: .7;
+      line-height: 1.6;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 99px;
+      font-size: .72rem;
+      font-weight: 600;
+      letter-spacing: .3px;
+      text-transform: uppercase;
+    }
+    .badge-live { background: var(--success); color: #fff; }
+
+    /* ── Layout ── */
+    .main-content { max-width: 1400px; margin: 0 auto; padding: 32px 24px; }
+
+    /* ── Section title ── */
+    .section { margin-bottom: 40px; }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--border);
+    }
+    .section-icon {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: var(--accent-lt);
+      color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .section-header h2 { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .section-header span.sub { font-size: .8rem; color: var(--muted); margin-left: 4px; }
+
+    /* ── KPI cards ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 40px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 20px 16px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+      transition: transform .18s, box-shadow .18s;
+    }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(0,0,0,.10); }
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--accent);
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .kpi-card.success::before { background: var(--success); }
+    .kpi-card.warn::before    { background: var(--warn); }
+    .kpi-icon {
+      font-size: 20px;
+      margin-bottom: 10px;
+      display: block;
+    }
+    .kpi-label {
+      font-size: .72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -.5px;
+      line-height: 1;
+    }
+    .kpi-sub {
+      font-size: .75rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .kpi-delta {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: .72rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 99px;
+      margin-top: 8px;
+    }
+    .kpi-delta.up   { background: #dcfce7; color: #15803d; }
+    .kpi-delta.blue { background: var(--accent-lt); color: var(--accent-dk); }
+
+    /* ── Chart cards ── */
+    .chart-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 20px;
+    }
+    .chart-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .chart-card-header {
+      padding: 16px 20px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .chart-card-header h3 { font-size: .9rem; font-weight: 700; }
+    .chart-card-header .chart-tag {
+      font-size: .68rem;
+      font-weight: 600;
+      background: var(--accent-lt);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 99px;
+      text-transform: uppercase;
+      letter-spacing: .3px;
+    }
+    .chart-body { padding: 4px; }
+
+    /* ── Model images ── */
+    .model-img-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+    }
+    .model-img-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .model-img-card h3 {
+      padding: 14px 18px 10px;
+      font-size: .88rem;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border);
+    }
+    .model-img-card img {
+      width: 100%;
+      display: block;
+      padding: 12px;
+    }
+
+    /* ── Metrics table ── */
+    .metrics-table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .metrics-table-wrap h3 {
+      padding: 14px 18px 10px;
+      font-size: .88rem;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .85rem;
+    }
+    th {
+      background: var(--bg);
+      padding: 10px 16px;
+      text-align: left;
+      font-weight: 700;
+      font-size: .75rem;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+      color: var(--muted);
+    }
+    td {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--bg); }
+    .tag-met {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: .7rem;
+      font-weight: 700;
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    /* ── Map iframe ── */
+    .map-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .map-card-header {
+      padding: 14px 18px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .map-card-header h3 { font-size: .88rem; font-weight: 700; }
+    .map-card iframe { display: block; width: 100%; border: none; }
+    .map-card .map-note {
+      padding: 8px 18px;
+      font-size: .75rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    /* ── Footer ── */
+    .site-footer {
+      margin-top: 48px;
+      border-top: 1px solid var(--border);
+      padding: 20px 24px;
+      text-align: center;
+      font-size: .75rem;
+      color: var(--muted);
+      max-width: 1400px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      .site-header { padding: 20px; }
+      .main-content { padding: 20px 12px; }
+      .chart-grid-2, .chart-grid-3 { grid-template-columns: 1fr; }
+      .kpi-value { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════
+     HEADER
+══════════════════════════════════════════════ -->
+<header class="site-header">
+  <div class="header-brand">
+    <div class="header-logo">&#128205;</div>
+    <div class="header-title">
+      <h1>FootPrint AI &mdash; Location Intelligence Dashboard</h1>
+      <p>Predictive foot traffic analytics &middot; 50,000 visits &middot; 2024 dataset</p>
+    </div>
+  </div>
+  <div class="header-meta">
+    <span class="badge badge-live">Live</span><br/>
+    Last updated: 2026-04-19<br/>
+    Model: LogisticRegression &middot; PR-AUC 0.3852
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════════════
+     MAIN
+══════════════════════════════════════════════ -->
+<main class="main-content">
+
+  <!-- ── KPI Cards ── -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-icon">&#128200;</div>
+      <h2>Key Performance Indicators</h2>
+      <span class="sub">Full-year 2024 &middot; 50,000 visits</span>
+    </div>
+    <div class="kpi-grid">
+
+      <div class="kpi-card">
+        <span class="kpi-icon">&#128205;</span>
+        <div class="kpi-label">Total Visits</div>
+        <div class="kpi-value">50,000</div>
+        <div class="kpi-sub">Across all POI categories</div>
+        <div class="kpi-delta blue">Full year 2024</div>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-icon">&#128241;</span>
+        <div class="kpi-label">Unique Devices</div>
+        <div class="kpi-value">16,875</div>
+        <div class="kpi-sub">Distinct mobile devices tracked</div>
+        <div class="kpi-delta blue">~2.96 visits/device avg</div>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-icon">&#9200;</span>
+        <div class="kpi-label">Avg Dwell Time</div>
+        <div class="kpi-value">39.2<span style="font-size:1rem;font-weight:500"> min</span></div>
+        <div class="kpi-sub">Median: 35.0 min &middot; Max: 148 min</div>
+        <div class="kpi-delta blue">Gym leads at 70 min</div>
+      </div>
+
+      <div class="kpi-card success">
+        <span class="kpi-icon">&#128257;</span>
+        <div class="kpi-label">Repeat Visitor Rate</div>
+        <div class="kpi-value">30.2<span style="font-size:1rem;font-weight:500">%</span></div>
+        <div class="kpi-sub">15,078 repeat visits</div>
+        <div class="kpi-delta up">&#8593; Loyalty signal</div>
+      </div>
+
+      <div class="kpi-card success">
+        <span class="kpi-icon">&#128176;</span>
+        <div class="kpi-label">Ad Conversion Lift (naive)</div>
+        <div class="kpi-value">6.5<span style="font-size:1rem;font-weight:500">&times;</span></div>
+        <div class="kpi-sub">19.0% vs 2.9% baseline &middot; confounded by selection bias</div>
+        <div class="kpi-delta up">+16.1 pp lift</div>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-icon">&#129302;</span>
+        <div class="kpi-label">Model PR-AUC <span style="font-size:.62rem;background:var(--accent);color:#fff;padding:1px 6px;border-radius:4px;margin-left:4px;vertical-align:middle;">PRIMARY</span></div>
+        <div class="kpi-value">0.3852</div>
+        <div class="kpi-sub">LogisticRegression &middot; 4.9&times; naive baseline</div>
+        <div class="kpi-delta up">&#10003; Accuracy demoted (naive-zero = 92.13%)</div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ── Visit Patterns ── -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-icon">&#128336;</div>
+      <h2>Visit Patterns</h2>
+      <span class="sub">Hourly, daily &amp; monthly breakdown</span>
+    </div>
+
+    <div class="chart-grid-2" style="margin-bottom:20px;">
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Visit Volume by Hour of Day</h3>
+          <span class="chart-tag">Line</span>
+        </div>
+        <div class="chart-body"><div id="chart-hour"></div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Visit Volume by Day of Week</h3>
+          <span class="chart-tag">Bar</span>
+        </div>
+        <div class="chart-body"><div id="chart-dow"></div></div>
+      </div>
+    </div>
+
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Monthly Visit Trend — 2024</h3>
+          <span class="chart-tag">Line</span>
+        </div>
+        <div class="chart-body"><div id="chart-month"></div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Traffic Heatmap — Hour &times; Day of Week</h3>
+          <span class="chart-tag">Heatmap</span>
+        </div>
+        <div class="chart-body"><div id="chart-heatmap"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── POI & Audience ── -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-icon">&#127979;</div>
+      <h2>POI &amp; Audience</h2>
+      <span class="sub">Category breakdown, top places &amp; audience mix</span>
+    </div>
+    <div class="chart-grid-3">
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>POI Category Breakdown</h3>
+          <span class="chart-tag">Donut</span>
+        </div>
+        <div class="chart-body"><div id="chart-category"></div></div>
+      </div>
+      <div class="chart-card" style="grid-column: span 1;">
+        <div class="chart-card-header">
+          <h3>Top 15 POIs by Visit Count</h3>
+          <span class="chart-tag">Bar</span>
+        </div>
+        <div class="chart-body"><div id="chart-top15"></div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Audience Segment Mix</h3>
+          <span class="chart-tag">Pie</span>
+        </div>
+        <div class="chart-body"><div id="chart-audience"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Campaign & Context ── -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-icon">&#127919;</div>
+      <h2>Campaign &amp; Context</h2>
+      <span class="sub">Ad conversion, weather impact, temperature bands</span>
+    </div>
+    <div class="chart-grid-3">
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Campaign Conversion Rate</h3>
+          <span class="chart-tag">Gauge</span>
+        </div>
+        <div class="chart-body"><div id="chart-campaign-gauge"></div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Weather Impact on Visits &amp; Dwell</h3>
+          <span class="chart-tag">Grouped Bar</span>
+        </div>
+        <div class="chart-body"><div id="chart-weather"></div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Visits by Temperature Band</h3>
+          <span class="chart-tag">Bar</span>
+        </div>
+        <div class="chart-body"><div id="chart-temp"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Model Performance ── -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-icon">&#129302;</div>
+      <h2>Model Performance</h2>
+      <span class="sub">LogisticRegression &middot; threshold 0.793 &middot; PR-AUC primary metric</span>
+    </div>
+
+    <!-- Naive baseline callout -->
+    <div class="metrics-table-wrap" style="margin-bottom:20px;background:#FEF3C7;border:1px solid #F59E0B;">
+      <h3 style="color:#92400E;">Why PR-AUC, not Accuracy?</h3>
+      <p style="font-size:.84rem;color:#78350F;">
+        The target <code>visit_after_ad</code> is only <strong>12.76% positive</strong>. A naive
+        "predict all zero" classifier achieves <strong>92.13% accuracy</strong> but is useless.
+        Accuracy is reported below for honesty, but <strong>PR-AUC is the primary metric</strong>.
+      </p>
+    </div>
+
+    <!-- Model comparison table -->
+    <div class="metrics-table-wrap" style="margin-bottom:20px;">
+      <h3>Model Comparison &mdash; ranked by PR-AUC</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th><th>CV PR-AUC</th><th>Test PR-AUC</th>
+            <th>Temporal PR-AUC</th><th>ROC-AUC</th><th>F1</th><th>Threshold</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:#f0f4ff;">
+            <td><strong>LogisticRegression</strong> &#9733;</td>
+            <td>0.3842</td>
+            <td><strong>0.3852</strong></td>
+            <td>0.3884</td>
+            <td>0.8393</td>
+            <td>0.475</td>
+            <td>0.793</td>
+            <td><span class="tag-met">Best</span></td>
+          </tr>
+          <tr>
+            <td>XGBoost</td>
+            <td>0.3555</td>
+            <td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>Naive (all-zero)</td>
+            <td>0.0787</td>
+            <td>0.0787</td>
+            <td>0.0787</td>
+            <td>0.500</td>
+            <td>0.000</td>
+            <td>&mdash;</td>
+            <td style="color:var(--muted);">baseline</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Best model detailed metrics table -->
+    <div class="chart-grid-2" style="margin-bottom:20px;">
+      <div class="metrics-table-wrap" style="margin-bottom:0;">
+        <h3>Best Model — Detailed Metrics</h3>
+        <table>
+          <thead><tr><th>Metric</th><th>Score</th></tr></thead>
+          <tbody>
+            <tr style="background:#EEF1FE;"><td><strong>PR-AUC</strong> <span class="tag-met">Primary</span></td><td><strong>0.3852</strong> (random) &middot; 0.3884 (temporal)</td></tr>
+            <tr><td>ROC-AUC</td><td>0.8393 (random) &middot; 0.8534 (temporal)</td></tr>
+            <tr><td>Precision</td><td>0.404</td></tr>
+            <tr><td>Recall</td><td>0.576</td></tr>
+            <tr><td>F1 Score</td><td>0.475</td></tr>
+            <tr><td>Balanced Accuracy</td><td>75.15%</td></tr>
+            <tr><td>Accuracy (for context)</td><td>89.97% &mdash; below naive 92.13%</td></tr>
+            <tr><td>Decision Threshold</td><td>0.793 (tuned for F1)</td></tr>
+            <tr><td>Positive Rate (target)</td><td>12.76%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Top Feature Importances</h3>
+          <span class="chart-tag">Interactive</span>
+        </div>
+        <div class="chart-body"><div id="chart-feature-importance"></div></div>
+      </div>
+    </div>
+
+    <!-- Model artifact images -->
+    <div class="model-img-grid">
+      <div class="model-img-card" style="border:2px solid var(--accent);">
+        <h3>Precision-Recall Curve <span style="font-size:.65rem;background:var(--accent);color:#fff;padding:2px 7px;border-radius:4px;">PRIMARY</span></h3>
+        <img src="../data/outputs/pr_curve.png" alt="PR Curve" />
+      </div>
+      <div class="model-img-card">
+        <h3>ROC Curve</h3>
+        <img src="../data/outputs/roc_curve.png" alt="ROC Curve" />
+      </div>
+      <div class="model-img-card">
+        <h3>Feature Importance &mdash; Top 20</h3>
+        <img src="../data/outputs/feature_importance.png" alt="Feature Importance" />
+      </div>
+      <div class="model-img-card">
+        <h3>Confusion Matrix</h3>
+        <img src="../data/outputs/confusion_matrix.png" alt="Confusion Matrix" />
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Behavioral Features (NEW) ── -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-icon">&#128200;</div>
+      <h2>Behavioral Features &amp; Selection Bias</h2>
+      <span class="sub">distance, prior visits, ad-to-visit lag &middot; evidence of non-random exposure</span>
+    </div>
+
+    <div class="metrics-table-wrap" style="margin-bottom:20px;background:#FEF3C7;border:1px solid #F59E0B;">
+      <h3 style="color:#92400E;">Selection bias summary</h3>
+      <p style="font-size:.84rem;color:#78350F;">
+        Campaign exposure is <strong>not random</strong>. Exposed users are systematically closer to the POI
+        (mean 3.07 km vs 3.98 km) and have more prior visits (mean 1.96 vs 0.94). Correlations:
+        <code>corr(exposed, prior_visits_30d)=+0.28</code>, <code>corr(exposed, distance)=-0.10</code>.
+        The naive +16.1 pp ad lift therefore overstates true causal effect &mdash; propensity weighting is recommended before attribution.
+      </p>
+    </div>
+
+    <div class="model-img-grid">
+      <div class="model-img-card">
+        <h3>Distance Distribution</h3>
+        <img src="../data/outputs/distance_distribution.png" alt="Distance distribution" />
+      </div>
+      <div class="model-img-card">
+        <h3>Prior Visits (30d) Distribution</h3>
+        <img src="../data/outputs/prior_visits_distribution.png" alt="Prior visits distribution" />
+      </div>
+      <div class="model-img-card">
+        <h3>Conversion by Distance</h3>
+        <img src="../data/outputs/conversion_by_distance.png" alt="Conversion by distance" />
+      </div>
+      <div class="model-img-card">
+        <h3>Conversion by Prior Visits</h3>
+        <img src="../data/outputs/conversion_by_prior_visits.png" alt="Conversion by prior visits" />
+      </div>
+      <div class="model-img-card">
+        <h3>Selection Bias &mdash; Distance</h3>
+        <img src="../data/outputs/selection_bias_distance.png" alt="Selection bias distance" />
+      </div>
+      <div class="model-img-card">
+        <h3>Selection Bias &mdash; Prior Visits</h3>
+        <img src="../data/outputs/selection_bias_prior_visits.png" alt="Selection bias prior visits" />
+      </div>
+      <div class="model-img-card">
+        <h3>Time-to-Visit (exposed only)</h3>
+        <img src="../data/outputs/time_to_visit_distribution.png" alt="Time to visit distribution" />
+      </div>
+      <div class="model-img-card">
+        <h3>Days Since Last Visit</h3>
+        <img src="../data/outputs/days_since_last_visit_distribution.png" alt="Days since last visit" />
+      </div>
+    </div>
+  </section>
+
+  <!-- ── POI Map ── -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-icon">&#127758;</div>
+      <h2>Interactive POI Map</h2>
+      <span class="sub">Geographic distribution of all points of interest</span>
+    </div>
+    <div class="map-card">
+      <div class="map-card-header">
+        <h3>POI Locations across the US</h3>
+        <a href="../data/outputs/poi_map.html" target="_blank"
+           style="font-size:.78rem;color:var(--accent);text-decoration:none;font-weight:600;">
+          Open full map &#8599;
+        </a>
+      </div>
+      <iframe src="../data/outputs/poi_map.html" height="520"
+              title="POI Interactive Map"
+              sandbox="allow-scripts allow-same-origin"></iframe>
+      <div class="map-note">
+        Interactive Plotly map &middot; Pan, zoom and hover for POI details &middot;
+        Open full-screen for best experience
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  FootPrint AI &mdash; Location Intelligence Platform &middot;
+  Dataset: 50,000 visits &times; 27 columns &middot;
+  Model: LogisticRegression (PR-AUC 0.3852, ROC-AUC 0.839) &middot;
+  Built with Plotly.js &middot; Last updated 2026-04-19
+</footer>
+
+<!-- ══════════════════════════════════════════════
+     INLINE DATA & CHARTS
+══════════════════════════════════════════════ -->
+<script>
+/* ─── Shared layout defaults ─── */
+const FONT   = "'Segoe UI', system-ui, sans-serif";
+const ACCENT = '#4F6CF7';
+const MUTED  = '#6B7280';
+const BG     = '#FFFFFF';
+const GRID   = '#E2E6F0';
+
+const baseLayout = {
+  paper_bgcolor: BG,
+  plot_bgcolor:  BG,
+  font: { family: FONT, color: '#1A1D2E', size: 12 },
+  margin: { t: 20, r: 20, b: 48, l: 52 },
+  xaxis: { gridcolor: GRID, zeroline: false },
+  yaxis: { gridcolor: GRID, zeroline: false },
+};
+const config = { responsive: true, displayModeBar: false };
+
+/* ═══════════════════════════════════════════
+   DATA — aggregated from foot_traffic.parquet
+═══════════════════════════════════════════ */
+
+const byHour = [{"hour_of_day":0,"visits":366},{"hour_of_day":1,"visits":220},{"hour_of_day":2,"visits":231},{"hour_of_day":3,"visits":230},{"hour_of_day":4,"visits":316},{"hour_of_day":5,"visits":542},{"hour_of_day":6,"visits":898},{"hour_of_day":7,"visits":1342},{"hour_of_day":8,"visits":1828},{"hour_of_day":9,"visits":2011},{"hour_of_day":10,"visits":2308},{"hour_of_day":11,"visits":2715},{"hour_of_day":12,"visits":5064},{"hour_of_day":13,"visits":5359},{"hour_of_day":14,"visits":4673},{"hour_of_day":15,"visits":2927},{"hour_of_day":16,"visits":2700},{"hour_of_day":17,"visits":3370},{"hour_of_day":18,"visits":3824},{"hour_of_day":19,"visits":3416},{"hour_of_day":20,"visits":2514},{"hour_of_day":21,"visits":1594},{"hour_of_day":22,"visits":1000},{"hour_of_day":23,"visits":552}];
+
+const byDow = [{"day_of_week":"Monday","visits":6148},{"day_of_week":"Tuesday","visits":6191},{"day_of_week":"Wednesday","visits":6055},{"day_of_week":"Thursday","visits":6085},{"day_of_week":"Friday","visits":6095},{"day_of_week":"Saturday","visits":9856},{"day_of_week":"Sunday","visits":9570}];
+
+const byMonth = [{"month":1,"visits":4185},{"month":2,"visits":3907},{"month":3,"visits":4318},{"month":4,"visits":4035},{"month":5,"visits":4188},{"month":6,"visits":4178},{"month":7,"visits":4305},{"month":8,"visits":4279},{"month":9,"visits":4035},{"month":10,"visits":4152},{"month":11,"visits":4130},{"month":12,"visits":4288}];
+
+const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+const heatmapRaw = [{"hour_of_day":0,"day_of_week":"Friday","visits":58},{"hour_of_day":0,"day_of_week":"Monday","visits":43},{"hour_of_day":0,"day_of_week":"Saturday","visits":71},{"hour_of_day":0,"day_of_week":"Sunday","visits":66},{"hour_of_day":0,"day_of_week":"Thursday","visits":41},{"hour_of_day":0,"day_of_week":"Tuesday","visits":47},{"hour_of_day":0,"day_of_week":"Wednesday","visits":40},{"hour_of_day":1,"day_of_week":"Friday","visits":14},{"hour_of_day":1,"day_of_week":"Monday","visits":42},{"hour_of_day":1,"day_of_week":"Saturday","visits":34},{"hour_of_day":1,"day_of_week":"Sunday","visits":39},{"hour_of_day":1,"day_of_week":"Thursday","visits":29},{"hour_of_day":1,"day_of_week":"Tuesday","visits":29},{"hour_of_day":1,"day_of_week":"Wednesday","visits":33},{"hour_of_day":2,"day_of_week":"Friday","visits":27},{"hour_of_day":2,"day_of_week":"Monday","visits":31},{"hour_of_day":2,"day_of_week":"Saturday","visits":49},{"hour_of_day":2,"day_of_week":"Sunday","visits":44},{"hour_of_day":2,"day_of_week":"Thursday","visits":29},{"hour_of_day":2,"day_of_week":"Tuesday","visits":28},{"hour_of_day":2,"day_of_week":"Wednesday","visits":23},{"hour_of_day":3,"day_of_week":"Friday","visits":17},{"hour_of_day":3,"day_of_week":"Monday","visits":28},{"hour_of_day":3,"day_of_week":"Saturday","visits":59},{"hour_of_day":3,"day_of_week":"Sunday","visits":46},{"hour_of_day":3,"day_of_week":"Thursday","visits":30},{"hour_of_day":3,"day_of_week":"Tuesday","visits":30},{"hour_of_day":3,"day_of_week":"Wednesday","visits":20},{"hour_of_day":4,"day_of_week":"Friday","visits":33},{"hour_of_day":4,"day_of_week":"Monday","visits":30},{"hour_of_day":4,"day_of_week":"Saturday","visits":60},{"hour_of_day":4,"day_of_week":"Sunday","visits":65},{"hour_of_day":4,"day_of_week":"Thursday","visits":41},{"hour_of_day":4,"day_of_week":"Tuesday","visits":40},{"hour_of_day":4,"day_of_week":"Wednesday","visits":47},{"hour_of_day":5,"day_of_week":"Friday","visits":68},{"hour_of_day":5,"day_of_week":"Monday","visits":69},{"hour_of_day":5,"day_of_week":"Saturday","visits":105},{"hour_of_day":5,"day_of_week":"Sunday","visits":107},{"hour_of_day":5,"day_of_week":"Thursday","visits":74},{"hour_of_day":5,"day_of_week":"Tuesday","visits":57},{"hour_of_day":5,"day_of_week":"Wednesday","visits":62},{"hour_of_day":6,"day_of_week":"Friday","visits":122},{"hour_of_day":6,"day_of_week":"Monday","visits":117},{"hour_of_day":6,"day_of_week":"Saturday","visits":182},{"hour_of_day":6,"day_of_week":"Sunday","visits":163},{"hour_of_day":6,"day_of_week":"Thursday","visits":101},{"hour_of_day":6,"day_of_week":"Tuesday","visits":99},{"hour_of_day":6,"day_of_week":"Wednesday","visits":114},{"hour_of_day":7,"day_of_week":"Friday","visits":169},{"hour_of_day":7,"day_of_week":"Monday","visits":158},{"hour_of_day":7,"day_of_week":"Saturday","visits":283},{"hour_of_day":7,"day_of_week":"Sunday","visits":246},{"hour_of_day":7,"day_of_week":"Thursday","visits":153},{"hour_of_day":7,"day_of_week":"Tuesday","visits":167},{"hour_of_day":7,"day_of_week":"Wednesday","visits":166},{"hour_of_day":8,"day_of_week":"Friday","visits":204},{"hour_of_day":8,"day_of_week":"Monday","visits":241},{"hour_of_day":8,"day_of_week":"Saturday","visits":356},{"hour_of_day":8,"day_of_week":"Sunday","visits":366},{"hour_of_day":8,"day_of_week":"Thursday","visits":212},{"hour_of_day":8,"day_of_week":"Tuesday","visits":225},{"hour_of_day":8,"day_of_week":"Wednesday","visits":224},{"hour_of_day":9,"day_of_week":"Friday","visits":258},{"hour_of_day":9,"day_of_week":"Monday","visits":252},{"hour_of_day":9,"day_of_week":"Saturday","visits":406},{"hour_of_day":9,"day_of_week":"Sunday","visits":374},{"hour_of_day":9,"day_of_week":"Thursday","visits":238},{"hour_of_day":9,"day_of_week":"Tuesday","visits":252},{"hour_of_day":9,"day_of_week":"Wednesday","visits":231},{"hour_of_day":10,"day_of_week":"Friday","visits":276},{"hour_of_day":10,"day_of_week":"Monday","visits":278},{"hour_of_day":10,"day_of_week":"Saturday","visits":472},{"hour_of_day":10,"day_of_week":"Sunday","visits":436},{"hour_of_day":10,"day_of_week":"Thursday","visits":274},{"hour_of_day":10,"day_of_week":"Tuesday","visits":310},{"hour_of_day":10,"day_of_week":"Wednesday","visits":262},{"hour_of_day":11,"day_of_week":"Friday","visits":331},{"hour_of_day":11,"day_of_week":"Monday","visits":324},{"hour_of_day":11,"day_of_week":"Saturday","visits":526},{"hour_of_day":11,"day_of_week":"Sunday","visits":535},{"hour_of_day":11,"day_of_week":"Thursday","visits":324},{"hour_of_day":11,"day_of_week":"Tuesday","visits":332},{"hour_of_day":11,"day_of_week":"Wednesday","visits":343},{"hour_of_day":12,"day_of_week":"Friday","visits":639},{"hour_of_day":12,"day_of_week":"Monday","visits":566},{"hour_of_day":12,"day_of_week":"Saturday","visits":968},{"hour_of_day":12,"day_of_week":"Sunday","visits":941},{"hour_of_day":12,"day_of_week":"Thursday","visits":655},{"hour_of_day":12,"day_of_week":"Tuesday","visits":659},{"hour_of_day":12,"day_of_week":"Wednesday","visits":636},{"hour_of_day":13,"day_of_week":"Friday","visits":673},{"hour_of_day":13,"day_of_week":"Monday","visits":673},{"hour_of_day":13,"day_of_week":"Saturday","visits":1054},{"hour_of_day":13,"day_of_week":"Sunday","visits":1059},{"hour_of_day":13,"day_of_week":"Thursday","visits":603},{"hour_of_day":13,"day_of_week":"Tuesday","visits":656},{"hour_of_day":13,"day_of_week":"Wednesday","visits":641},{"hour_of_day":14,"day_of_week":"Friday","visits":554},{"hour_of_day":14,"day_of_week":"Monday","visits":564},{"hour_of_day":14,"day_of_week":"Saturday","visits":944},{"hour_of_day":14,"day_of_week":"Sunday","visits":904},{"hour_of_day":14,"day_of_week":"Thursday","visits":571},{"hour_of_day":14,"day_of_week":"Tuesday","visits":597},{"hour_of_day":14,"day_of_week":"Wednesday","visits":539},{"hour_of_day":15,"day_of_week":"Friday","visits":341},{"hour_of_day":15,"day_of_week":"Monday","visits":396},{"hour_of_day":15,"day_of_week":"Saturday","visits":568},{"hour_of_day":15,"day_of_week":"Sunday","visits":570},{"hour_of_day":15,"day_of_week":"Thursday","visits":347},{"hour_of_day":15,"day_of_week":"Tuesday","visits":341},{"hour_of_day":15,"day_of_week":"Wednesday","visits":364},{"hour_of_day":16,"day_of_week":"Friday","visits":335},{"hour_of_day":16,"day_of_week":"Monday","visits":327},{"hour_of_day":16,"day_of_week":"Saturday","visits":519},{"hour_of_day":16,"day_of_week":"Sunday","visits":483},{"hour_of_day":16,"day_of_week":"Thursday","visits":349},{"hour_of_day":16,"day_of_week":"Tuesday","visits":348},{"hour_of_day":16,"day_of_week":"Wednesday","visits":339},{"hour_of_day":17,"day_of_week":"Friday","visits":401},{"hour_of_day":17,"day_of_week":"Monday","visits":421},{"hour_of_day":17,"day_of_week":"Saturday","visits":656},{"hour_of_day":17,"day_of_week":"Sunday","visits":642},{"hour_of_day":17,"day_of_week":"Thursday","visits":427},{"hour_of_day":17,"day_of_week":"Tuesday","visits":410},{"hour_of_day":17,"day_of_week":"Wednesday","visits":413},{"hour_of_day":18,"day_of_week":"Friday","visits":460},{"hour_of_day":18,"day_of_week":"Monday","visits":462},{"hour_of_day":18,"day_of_week":"Saturday","visits":762},{"hour_of_day":18,"day_of_week":"Sunday","visits":718},{"hour_of_day":18,"day_of_week":"Thursday","visits":489},{"hour_of_day":18,"day_of_week":"Tuesday","visits":454},{"hour_of_day":18,"day_of_week":"Wednesday","visits":479},{"hour_of_day":19,"day_of_week":"Friday","visits":432},{"hour_of_day":19,"day_of_week":"Monday","visits":452},{"hour_of_day":19,"day_of_week":"Saturday","visits":662},{"hour_of_day":19,"day_of_week":"Sunday","visits":650},{"hour_of_day":19,"day_of_week":"Thursday","visits":407},{"hour_of_day":19,"day_of_week":"Tuesday","visits":410},{"hour_of_day":19,"day_of_week":"Wednesday","visits":403},{"hour_of_day":20,"day_of_week":"Friday","visits":304},{"hour_of_day":20,"day_of_week":"Monday","visits":309},{"hour_of_day":20,"day_of_week":"Saturday","visits":503},{"hour_of_day":20,"day_of_week":"Sunday","visits":461},{"hour_of_day":20,"day_of_week":"Thursday","visits":321},{"hour_of_day":20,"day_of_week":"Tuesday","visits":317},{"hour_of_day":20,"day_of_week":"Wednesday","visits":299},{"hour_of_day":21,"day_of_week":"Friday","visits":194},{"hour_of_day":21,"day_of_week":"Monday","visits":171},{"hour_of_day":21,"day_of_week":"Saturday","visits":320},{"hour_of_day":21,"day_of_week":"Sunday","visits":326},{"hour_of_day":21,"day_of_week":"Thursday","visits":204},{"hour_of_day":21,"day_of_week":"Tuesday","visits":197},{"hour_of_day":21,"day_of_week":"Wednesday","visits":182},{"hour_of_day":22,"day_of_week":"Friday","visits":129},{"hour_of_day":22,"day_of_week":"Monday","visits":121},{"hour_of_day":22,"day_of_week":"Saturday","visits":193},{"hour_of_day":22,"day_of_week":"Sunday","visits":207},{"hour_of_day":22,"day_of_week":"Thursday","visits":106},{"hour_of_day":22,"day_of_week":"Tuesday","visits":119},{"hour_of_day":22,"day_of_week":"Wednesday","visits":125},{"hour_of_day":23,"day_of_week":"Friday","visits":56},{"hour_of_day":23,"day_of_week":"Monday","visits":73},{"hour_of_day":23,"day_of_week":"Saturday","visits":104},{"hour_of_day":23,"day_of_week":"Sunday","visits":122},{"hour_of_day":23,"day_of_week":"Thursday","visits":60},{"hour_of_day":23,"day_of_week":"Tuesday","visits":67},{"hour_of_day":23,"day_of_week":"Wednesday","visits":70}];
+
+const top15 = [{"poi_name":"BestBuy #4","visits":559},{"poi_name":"IKEA #2","visits":531},{"poi_name":"BestBuy #3","visits":529},{"poi_name":"Macys #4","visits":527},{"poi_name":"IKEA #5","visits":525},{"poi_name":"IKEA #3","visits":522},{"poi_name":"BestBuy #1","visits":516},{"poi_name":"CostCo #1","visits":514},{"poi_name":"Target #5","visits":512},{"poi_name":"Target #3","visits":508},{"poi_name":"Walmart #3","visits":507},{"poi_name":"IKEA #1","visits":505},{"poi_name":"Macys #5","visits":502},{"poi_name":"IKEA #4","visits":499},{"poi_name":"Shake Shack #1","visits":497}];
+
+const byTemp   = [{"temp_bin":"10-25","visits":10246},{"temp_bin":"25-40","visits":9638},{"temp_bin":"40-55","visits":8500},{"temp_bin":"55-70","visits":10787},{"temp_bin":"70-85","visits":7811},{"temp_bin":"85-104","visits":799}];
+const byWeather= [{"weather":"Cloudy","visits":14810,"avg_dwell":39.22},{"weather":"Rainy","visits":5021,"avg_dwell":38.81},{"weather":"Sunny","visits":30169,"avg_dwell":39.19}];
+const campaign = [{"campaign_exposed":0,"visits":27394,"conversions":761,"rate":2.78},{"campaign_exposed":1,"visits":22606,"conversions":5621,"rate":24.87}];
+
+// Feature importance from model report (top features by |coef|)
+const featureImportance = [
+  {feature: 'campaign_exposed',    importance: 1.2175},
+  {feature: 'weather_Cloudy',      importance: 0.4219},
+  {feature: 'weather_Rainy',       importance: 0.3866},
+  {feature: 'day_part_evening',    importance: 0.3591},
+  {feature: 'weather_Sunny',       importance: 0.3491},
+  {feature: 'day_part_morning',    importance: 0.2814},
+  {feature: 'day_part_night',      importance: 0.2102},
+  {feature: 'poi_category_Gym',    importance: 0.1893},
+  {feature: 'is_repeat_visitor',   importance: 0.1654},
+  {feature: 'hour_of_day',         importance: 0.1421},
+  {feature: 'temperature_f',       importance: 0.1198},
+  {feature: 'dwell_time_mins',     importance: 0.0981},
+  {feature: 'is_weekend',          importance: 0.0754},
+  {feature: 'audience_Families',   importance: 0.0631},
+  {feature: 'month',               importance: 0.0512},
+].sort((a,b) => a.importance - b.importance);
+
+/* ═══════════════════════════════════════════
+   CHART 1 — Visits by Hour (line + fill)
+═══════════════════════════════════════════ */
+(function() {
+  const hours  = byHour.map(d => d.hour_of_day);
+  const visits = byHour.map(d => d.visits);
+  const colors = visits.map(v => v === Math.max(...visits) ? '#E53E3E' : ACCENT);
+
+  Plotly.newPlot('chart-hour', [{
+    x: hours, y: visits,
+    type: 'scatter', mode: 'lines+markers',
+    fill: 'tozeroy',
+    fillcolor: 'rgba(79,108,247,0.12)',
+    line: { color: ACCENT, width: 2.5 },
+    marker: { color: colors, size: 5, line: { color: '#fff', width: 1 } },
+    hovertemplate: '<b>%{x}:00</b><br>Visits: %{y:,}<extra></extra>'
+  }], {
+    ...baseLayout,
+    xaxis: {
+      ...baseLayout.xaxis,
+      tickvals: [0,3,6,9,12,13,15,18,21,23],
+      ticktext: ['12am','3am','6am','9am','12pm','1pm','3pm','6pm','9pm','11pm'],
+      title: { text: 'Hour of Day', font: { size: 11, color: MUTED } }
+    },
+    yaxis: {
+      ...baseLayout.yaxis,
+      title: { text: 'Visits', font: { size: 11, color: MUTED } }
+    },
+    annotations: [{
+      x: 13, y: 5359,
+      text: 'Peak: 13:00<br>5,359 visits',
+      showarrow: true, arrowhead: 2, arrowsize: 1, arrowwidth: 1.5,
+      arrowcolor: '#E53E3E',
+      ax: 40, ay: -40,
+      bgcolor: 'rgba(229,62,62,0.9)', bordercolor: '#E53E3E',
+      font: { color: '#fff', size: 10 }, borderpad: 4
+    }],
+    height: 300
+  }, config);
+})();
+
+/* ═══════════════════════════════════════════
+   CHART 2 — Visits by Day of Week (bar)
+═══════════════════════════════════════════ */
+(function() {
+  const days   = byDow.map(d => d.day_of_week);
+  const visits = byDow.map(d => d.visits);
+  const colors = days.map(d => ['Saturday','Sunday'].includes(d) ? '#22C55E' : ACCENT);
+
+  Plotly.newPlot('chart-dow', [{
+    x: days, y: visits,
+    type: 'bar',
+    marker: {
+      color: colors,
+      line: { color: '#fff', width: 1 }
+    },
+    hovertemplate: '<b>%{x}</b><br>Visits: %{y:,}<extra></extra>'
+  }], {
+    ...baseLayout,
+    yaxis: {
+      ...baseLayout.yaxis,
+      title: { text: 'Visits', font: { size: 11, color: MUTED } }
+    },
+    annotations: [{
+      x: 0.75, y: 1.06, xref: 'paper', yref: 'paper',
+      text: '<span style="color:#22C55E">■</span> Weekend  <span style="color:#4F6CF7">■</span> Weekday',
+      showarrow: false, font: { size: 10 }
+    }],
+    height: 300
+  }, config);
+})();
+
+/* ═══════════════════════════════════════════
+   CHART 3 — Monthly Trend (line)
+═══════════════════════════════════════════ */
+(function() {
+  const months = byMonth.map(d => monthNames[d.month - 1]);
+  const visits = byMonth.map(d => d.visits);
+
+  Plotly.newPlot('chart-month', [{
+    x: months, y: visits,
+    type: 'scatter', mode: 'lines+markers',
+    fill: 'tozeroy',
+    fillcolor: 'rgba(79,108,247,0.10)',
+    line: { color: ACCENT, width: 2.5, shape: 'spline' },
+    marker: { color: ACCENT, size: 7, line: { color: '#fff', width: 1.5 } },
+    hovertemplate: '<b>%{x}</b><br>Visits: %{y:,}<extra></extra>'
+  }], {
+    ...baseLayout,
+    yaxis: {
+      ...baseLayout.yaxis,
+      title: { text: 'Visits', font: { size: 11, color: MUTED } },
+      range: [3500, 4700]
+    },
+    annotations: [{
+      x: 'Mar', y: 4318,
+      text: 'March peak<br>4,318',
+      showarrow: true, arrowhead: 2, arrowsize: 1,
+      ax: 30, ay: -36,
+      bgcolor: 'rgba(79,108,247,0.85)', bordercolor: ACCENT,
+      font: { color: '#fff', size: 10 }, borderpad: 4
+    }],
+    height: 300
+  }, config);
+})();
+
+/* ═══════════════════════════════════════════
+   CHART 4 — Heatmap Hour x Day
+═══════════════════════════════════════════ */
+(function() {
+  const days  = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+  const hours = Array.from({length: 24}, (_, i) => i);
+
+  // Build z matrix [hour][day]
+  const z = hours.map(h => days.map(d => {
+    const rec = heatmapRaw.find(r => r.hour_of_day === h && r.day_of_week === d);
+    return rec ? rec.visits : 0;
+  }));
+
+  Plotly.newPlot('chart-heatmap', [{
+    z, x: days, y: hours.map(h => `${h}:00`),
+    type: 'heatmap',
+    colorscale: [
+      [0,   '#F0F4FF'],
+      [0.2, '#A5B4FC'],
+      [0.5, ACCENT],
+      [0.8, '#3451d1'],
+      [1,   '#1a2578']
+    ],
+    colorbar: { thickness: 12, len: 0.9, tickfont: { size: 10 } },
+    hovertemplate: '<b>%{x}, %{y}</b><br>Visits: %{z:,}<extra></extra>'
+  }], {
+    ...baseLayout,
+    margin: { t: 20, r: 80, b: 48, l: 52 },
+    yaxis: { ...baseLayout.yaxis, autorange: 'reversed', title: { text: 'Hour', font: { size: 11, color: MUTED } } },
+    height: 340
+  }, config);
+})();
+
+/* ═══════════════════════════════════════════
+   CHART 5 — POI Category Donut
+═══════════════════════════════════════════ */
+(function() {
+  const cats   = ['Retail','Restaurant','Coffee','Pharmacy','Gym'];
+  const counts = [14960, 13886, 8947, 6161, 6046];
+  const palette = [ACCENT, '#22C55E', '#F59E0B', '#EC4899', '#8B5CF6'];
+
+  Plotly.newPlot('chart-category', [{
+    labels: cats, values: counts,
+    type: 'pie', hole: 0.52,
+    marker: { colors: palette, line: { color: '#fff', width: 2 } },
+    textinfo: 'percent',
+    hovertemplate: '<b>%{label}</b><br>%{value:,} visits (%{percent})<extra></extra>'
+  }], {
+    ...baseLayout,
+    showlegend: true,
+    legend: { orientation: 'v', x: 1.0, y: 0.5, font: { size: 11 } },
+    margin: { t: 20, r: 120, b: 20, l: 20 },
+    annotations: [{
+      text: '50,000<br>visits', x: 0.38, y: 0.5,
+      font: { size: 12, color: '#1A1D2E', family: FONT },
+      showarrow: false
+    }],
+    height: 280
+  }, config);
+})();
+
+/* ═══════════════════════════════════════════
+   CHART 6 — Top 15 POIs horizontal bar
+═══════════════════════════════════════════ */
+(function() {
+  const names  = top15.map(d => d.poi_name);
+  const visits = top15.map(d => d.visits);
+  const colors = visits.map((v,i) => {
+    const t = i / (visits.length - 1);
+    return `rgba(79,108,247,${1 - t * 0.55})`;
+  });
+
+  Plotly.newPlot('chart-top15', [{
+    x: visits, y: names,
+    type: 'bar', orientation: 'h',
+    marker: { color: colors, line: { color: '#fff', width: 1 } },
+    hovertemplate: '<b>%{y}</b><br>Visits: %{x:,}<extra></extra>'
+  }], {
+    ...baseLayout,
+    margin: { t: 20, r: 20, b: 40, l: 120 },
+    xaxis: { ...baseLayout.xaxis, title: { text: 'Visits', font: { size: 11, color: MUTED } } },
+    yaxis: { ...baseLayout.yaxis, autorange: 'reversed', tickfont: { size: 10 } },
+    height: 400
+  }, config);
+})();
+
+/* ═══════════════════════════════════════════
+   CHART 7 — Audience segment pie
+═══════════════════════════════════════════ */
+(function() {
+  const segs   = ['Young Professionals','Families','Students','Seniors','Tourists'];
+  const counts = [14895, 12501, 10107, 7498, 4999];
+  const palette = [ACCENT, '#22C55E', '#F59E0B', '#EC4899', '#8B5CF6'];
+
+  Plotly.newPlot('chart-audience', [{
+    labels: segs, values: counts,
+    type: 'pie',
+    marker: { colors: palette, line: { color: '#fff', width: 2 } },
+    textinfo: 'percent',
+    hovertemplate: '<b>%{label}</b><br>%{value:,} visits (%{percent})<extra></extra>'
+  }], {
+    ...baseLayout,
+    showlegend: true,
+    legend: { orientation: 'v', x: 1.0, y: 0.5, font: { size: 10 } },
+    margin: { t: 20, r: 140, b: 20, l: 20 },
+    height: 280
+  }, config);
+})();
+
+/* ═══════════════════════════════════════════
+   CHART 8 — Campaign Gauge
+═══════════════════════════════════════════ */
+(function() {
+  Plotly.newPlot('chart-campaign-gauge', [{
+    type: 'indicator',
+    mode: 'gauge+number+delta',
+    value: 24.87,
+    delta: { reference: 2.78, increasing: { color: '#22C55E' }, suffix: ' pp vs baseline' },
+    number: { suffix: '%', font: { size: 32, color: '#1A1D2E' } },
+    gauge: {
+      axis: { range: [0, 30], tickwidth: 1, tickcolor: MUTED },
+      bar: { color: ACCENT, thickness: 0.28 },
+      bgcolor: '#F5F6FA',
+      borderwidth: 2, bordercolor: GRID,
+      steps: [
+        { range: [0, 2.78],  color: '#FEE2E2' },
+        { range: [2.78, 15], color: '#FEF3C7' },
+        { range: [15, 30],   color: '#DCFCE7' }
+      ],
+      threshold: {
+        line: { color: '#E53E3E', width: 3 },
+        thickness: 0.75, value: 2.78
+      }
+    },
+    title: { text: 'Campaign Exposed', font: { size: 13, color: MUTED } }
+  }], {
+    ...baseLayout,
+    margin: { t: 40, r: 20, b: 20, l: 20 },
+    height: 280
+  }, config);
+})();
+
+/* ═══════════════════════════════════════════
+   CHART 9 — Weather Impact grouped bar
+═══════════════════════════════════════════ */
+(function() {
+  const weathers = byWeather.map(d => d.weather);
+  const palette  = { Sunny: '#F59E0B', Cloudy: '#8B5CF6', Rainy: ACCENT };
+  const colors   = weathers.map(w => palette[w] || ACCENT);
+
+  Plotly.newPlot('chart-weather', [
+    {
+      name: 'Visits (00s)',
+      x: weathers,
+      y: byWeather.map(d => +(d.visits / 100).toFixed(0)),
+      type: 'bar',
+      marker: { color: colors, opacity: 0.9, line: { color: '#fff', width: 1 } },
+      hovertemplate: '<b>%{x}</b><br>Visits: %{y}00<extra></extra>'
+    },
+    {
+      name: 'Avg Dwell (min)',
+      x: weathers,
+      y: byWeather.map(d => d.avg_dwell),
+      type: 'bar',
+      marker: { color: colors, opacity: 0.5, line: { color: '#fff', width: 1 } },
+      hovertemplate: '<b>%{x}</b><br>Avg Dwell: %{y} min<extra></extra>'
+    }
+  ], {
+    ...baseLayout,
+    barmode: 'group',
+    legend: { orientation: 'h', y: 1.12, x: 0 },
+    yaxis: { ...baseLayout.yaxis, title: { text: 'Visits (100s) / Dwell (min)', font: { size: 11, color: MUTED } } },
+    height: 280
+  }, config);
+})();
+
+/* ═══════════════════════════════════════════
+   CHART 10 — Temperature Bands bar
+═══════════════════════════════════════════ */
+(function() {
+  const bins   = byTemp.map(d => d.temp_bin + '°F');
+  const visits = byTemp.map(d => d.visits);
+  // color gradient cold→hot
+  const colors = ['#93C5FD','#60A5FA','#6EE7B7','#FDE68A','#FCA5A5','#EF4444'];
+
+  Plotly.newPlot('chart-temp', [{
+    x: bins, y: visits,
+    type: 'bar',
+    marker: { color: colors, line: { color: '#fff', width: 1.5 } },
+    hovertemplate: '<b>%{x}</b><br>Visits: %{y:,}<extra></extra>'
+  }], {
+    ...baseLayout,
+    xaxis: { ...baseLayout.xaxis, title: { text: 'Temperature Band', font: { size: 11, color: MUTED } } },
+    yaxis: { ...baseLayout.yaxis, title: { text: 'Visits', font: { size: 11, color: MUTED } } },
+    height: 280
+  }, config);
+})();
+
+/* ═══════════════════════════════════════════
+   CHART 11 — Feature Importance (interactive)
+═══════════════════════════════════════════ */
+(function() {
+  const feats = featureImportance.map(d => d.feature);
+  const imps  = featureImportance.map(d => d.importance);
+  const colors = imps.map(v => v > 1.0 ? '#E53E3E' : v > 0.3 ? ACCENT : '#93C5FD');
+
+  Plotly.newPlot('chart-feature-importance', [{
+    x: imps, y: feats,
+    type: 'bar', orientation: 'h',
+    marker: { color: colors, line: { color: '#fff', width: 1 } },
+    hovertemplate: '<b>%{y}</b><br>Importance: %{x:.4f}<extra></extra>'
+  }], {
+    ...baseLayout,
+    margin: { t: 20, r: 20, b: 40, l: 160 },
+    xaxis: { ...baseLayout.xaxis, title: { text: '|Coefficient|', font: { size: 11, color: MUTED } } },
+    yaxis: { ...baseLayout.yaxis, tickfont: { size: 10 } },
+    height: 360
+  }, config);
+})();
+
+/* ═══════════════════════════════════════════
+   EMBED MODEL ARTIFACT IMAGES (base64)
+═══════════════════════════════════════════ */
+(function() {
+  // Images are embedded via relative path from dashboard/index.html → ../data/outputs/
+  const imgs = {
+    'img-feature-importance': '../data/outputs/feature_importance.png',
+    'img-confusion-matrix':   '../data/outputs/confusion_matrix.png',
+    'img-roc-curve':          '../data/outputs/roc_curve.png'
+  };
+  Object.entries(imgs).forEach(([id, src]) => {
+    const el = document.getElementById(id);
+    if (el) el.src = src;
+  });
+})();
+
+</script>
+</body>
+</html>
