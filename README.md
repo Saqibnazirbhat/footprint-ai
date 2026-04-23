@@ -154,7 +154,7 @@ open dashboard/index.html
 
 ## Workflow
 
-FootPrint AI is built using **Boris Cherny's Claude Code agentic workflow**, which treats complex engineering work as a coordinated effort across specialized agents rather than one monolithic model pass:
+FootPrint AI is built using **Claude Code agentic workflow**, which treats complex engineering work as a coordinated effort across specialized agents rather than one monolithic model pass:
 
 - **Subagents** — each pipeline stage is a dedicated agent (`@data-engineer`, `@eda-analyst`, `@prediction-modeler`, `@dashboard-builder`) with a narrow, well-defined scope. Small context, sharp instructions, better output.
 - **Agent teams** — agents hand off artifacts to each other and critique results in a debate pass before shipping, surfacing issues (like selection bias) that a single-pass run would miss.
